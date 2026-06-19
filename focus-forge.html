@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Focus Forge</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#181b22; --panel2:#1f232c; --line:#2a2f3a;
+    --txt:#e7eaf0; --mut:#9099a8; --acc:#5b8cff; --acc2:#34d399;
+    --warn:#f5a623; --bad:#ef5a6f; --rad:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5; -webkit-font-smoothing:antialiased; padding-bottom:60px;
+  }
+  header{
+    position:sticky; top:0; z-index:10; background:rgba(15,17,21,.92);
+    backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
+    padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  header h1{font-size:18px; margin:0; letter-spacing:.3px; white-space:nowrap}
+  header h1 span{color:var(--acc)}
+  .hright{display:flex; align-items:center; gap:10px}
+  .date{color:var(--mut); font-size:13px; white-space:nowrap}
+  .syncbtn{
+    display:flex; align-items:center; gap:6px; background:var(--panel2);
+    border:1px solid var(--line); color:var(--mut); border-radius:20px;
+    padding:6px 12px; font-size:12px; cursor:pointer; font-family:inherit; white-space:nowrap;
+  }
+  .syncbtn:hover{border-color:var(--acc); color:var(--txt)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
+  .dot.ok{background:var(--acc2)} .dot.sync{background:var(--warn);animation:pulse 1s infinite}
+  .dot.err{background:var(--bad)} .dot.off{background:#555}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  main{max-width:680px; margin:0 auto; padding:18px 16px}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--rad);
+    padding:18px; margin-bottom:16px;
+  }
+  .card h2{font-size:15px; margin:0 0 14px; display:flex; align-items:center; gap:8px; letter-spacing:.2px}
+  .card h2 .ico{width:9px;height:9px;border-radius:3px;background:var(--acc)}
+  .card h2 .right{margin-left:auto;font-weight:400;font-size:12px;color:var(--mut)}
+  .sub{color:var(--mut); font-size:12px; margin:-8px 0 14px}
+
+  /* Habits */
+  .habit{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line)}
+  .habit:first-of-type{border-top:none}
+  .check{
+    width:30px;height:30px;border-radius:9px;border:2px solid var(--line);
+    flex:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:.15s; background:var(--panel2); font-size:16px;
+  }
+  .check.on{background:var(--acc2);border-color:var(--acc2);color:#0b1f17}
+  .habit .nm{flex:1;font-size:14px}
+  .habit .strk{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .habit .strk b{color:var(--warn)}
+  .habit .del{color:var(--mut);cursor:pointer;font-size:18px;line-height:1;opacity:.5;padding:0 4px}
+  .habit .del:hover{opacity:1;color:var(--bad)}
+  .addrow{display:flex;gap:8px;margin-top:12px}
+  input,select,textarea{
+    background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit;width:100%;
+  }
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
+  textarea{resize:vertical;min-height:54px}
+  button{
+    background:var(--acc);color:#fff;border:none;border-radius:10px;
+    padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;
+    white-space:nowrap;transition:.15s;
+  }
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+  button.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  button.ghost:hover{border-color:var(--acc)}
+
+  /* Tasks (todo + per-task pomodoro) */
+  .filters{display:flex;gap:6px;margin:12px 0 4px}
+  .filter-btn{background:var(--panel2);color:var(--mut);border:1px solid var(--line);padding:6px 12px;font-size:12px;font-weight:500}
+  .filter-btn.active{color:var(--txt);border-color:var(--acc);background:#1a2030}
+  .filter-btn .count{opacity:.7;font-size:11px}
+  .todo{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .todo:first-of-type{border-top:none}
+  .tcheck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;cursor:pointer;display:flex;align-items:center;justify-content:center;background:var(--panel2);font-size:13px;transition:.15s}
+  .tcheck.on{background:var(--acc2);border-color:var(--acc2);color:#0b1f17}
+  .ttext{flex:1;font-size:14px;cursor:pointer;word-break:break-word}
+  .todo.done .ttext{text-decoration:line-through;color:var(--mut)}
+  .tbadge{font-size:12px;color:var(--acc2);font-variant-numeric:tabular-nums;background:#14271f;border:1px solid #1f3a2c;border-radius:8px;padding:2px 7px;white-space:nowrap}
+  .tbadge.done{color:var(--warn);background:#2a2310;border-color:#3a3018}
+  .tbadge.set{color:var(--mut);background:var(--panel2);border-color:var(--line)}
+  .iconbtn{background:none;border:none;color:var(--mut);font-size:15px;padding:2px 4px;cursor:pointer;line-height:1}
+  .iconbtn:hover{color:var(--txt);filter:none}
+  .iconbtn.del:hover{color:var(--bad)}
+  .tfooter{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--mut);font-size:12px}
+  .tfooter button{background:none;border:none;color:var(--mut);font-size:12px;text-decoration:underline;padding:0}
+  .tfooter button:hover{color:var(--bad);filter:none}
+
+  /* Global focus timer */
+  .timer-wrap{text-align:center}
+  .clock{font-size:56px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:6px 0}
+  .clock.run{color:var(--acc2)}
+  .ring{position:relative;width:190px;height:190px;margin:4px auto 10px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .lbl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .lbl .ph{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--mut);margin-top:4px}
+  .tcontrols{display:flex;gap:8px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+  .presets{display:flex;gap:6px;justify-content:center;margin-top:10px}
+  .presets button{background:var(--panel2);color:var(--mut);border:1px solid var(--line);padding:6px 12px;font-size:12px}
+  .presets button.sel{color:var(--txt);border-color:var(--acc);background:#1a2030}
+  .stat{color:var(--mut);font-size:13px;margin-top:12px}
+  .stat b{color:var(--acc2);font-size:15px}
+
+  /* Distraction */
+  .big-tap{width:100%;padding:18px;font-size:15px;background:var(--panel2);border:1px dashed var(--line);color:var(--txt);border-radius:12px}
+  .big-tap:hover{border-color:var(--bad);color:var(--bad);filter:none}
+  .dcount{text-align:center;margin:10px 0 4px;font-size:13px;color:var(--mut)}
+  .dcount b{color:var(--bad);font-size:18px}
+  .dlog{margin-top:12px;max-height:160px;overflow:auto}
+  .dlog .row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-top:1px solid var(--line);color:var(--mut)}
+  .dlog .row span:first-child{color:var(--txt)}
+  .quick-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .quick-tags button{background:var(--panel2);border:1px solid var(--line);color:var(--mut);font-size:12px;padding:6px 10px;font-weight:500}
+  .quick-tags button:hover{color:var(--txt);border-color:var(--bad);filter:none}
+
+  /* Reflection */
+  .reflabel{font-size:12px;color:var(--mut);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+  .reflabel:first-child{margin-top:0}
+  .saved-tag{color:var(--acc2);font-size:12px;margin-left:8px;opacity:0;transition:.3s}
+  .saved-tag.show{opacity:1}
+
+  footer{text-align:center;color:var(--mut);font-size:12px;padding:10px 0 4px}
+  footer a{color:var(--mut);cursor:pointer;text-decoration:underline;margin:0 4px}
+  .empty{color:var(--mut);font-size:13px;font-style:italic;padding:8px 0}
+
+  /* Modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;width:100%;max-width:360px}
+  .modal h3{margin:0 0 4px;font-size:16px}
+  .modal .mtask{color:var(--mut);font-size:13px;margin-bottom:14px;word-break:break-word}
+  .modal-time{text-align:center;font-size:48px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0 14px}
+  .modal-time.done{color:var(--warn)}
+  .modal-presets{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+  .preset-btn{background:var(--panel2);color:var(--mut);border:1px solid var(--line);padding:7px 12px;font-size:13px}
+  .preset-btn.active{color:var(--txt);border-color:var(--acc);background:#1a2030}
+  .custom-row{display:flex;gap:8px;margin-bottom:14px}
+  .modal-actions{display:flex;gap:8px}
+  .modal-actions button{flex:1}
+  .modal-actions .ghost{flex:1}
+  .field{margin:12px 0}
+  .field label{display:block;font-size:12px;color:var(--mut);margin-bottom:6px}
+  .help{font-size:12px;color:var(--mut);line-height:1.55}
+  .help code{background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:11px}
+  .signedin{font-size:13px;color:var(--acc2);margin:8px 0}
+  .closex{float:right;background:none;border:none;color:var(--mut);font-size:20px;cursor:pointer;line-height:1;padding:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Focus<span>Forge</span></h1>
+  <div class="hright">
+    <div class="date" id="today"></div>
+    <button class="syncbtn" id="syncBtn" onclick="FF.openSync()"><span class="dot off" id="syncDot"></span><span id="syncLabel">Sync</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- HABITS -->
+  <section class="card">
+    <h2><i class="ico"></i>Daily Habits</h2>
+    <div class="sub">Tap to mark done. Streaks reward consistency.</div>
+    <div id="habits"></div>
+    <div class="addrow">
+      <input id="newHabit" placeholder="Add a keystone habit…" maxlength="40">
+      <button onclick="FF.addHabit()">Add</button>
+    </div>
+  </section>
+
+  <!-- TASKS (todo + per-task pomodoro) -->
+  <section class="card">
+    <h2><i class="ico" style="background:#a78bfa"></i>Tasks<span class="right" id="taskLeft"></span></h2>
+    <div class="sub">Point at a task, set a timer, go. ⏱ on any task.</div>
+    <div class="addrow">
+      <input id="newTask" placeholder="What needs to be done?" maxlength="120">
+      <button id="addTaskBtn" onclick="FF.addTodo()" disabled>+</button>
+    </div>
+    <div class="filters" id="filters" hidden>
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="active">Active <span class="count" id="acCount"></span></button>
+      <button class="filter-btn" data-filter="completed">Done <span class="count" id="dnCount"></span></button>
+    </div>
+    <div id="todos"></div>
+    <div class="empty" id="todoEmpty">No tasks yet. Add one above to get started.</div>
+    <div class="tfooter" id="tfooter" hidden>
+      <span id="tleftText"></span>
+      <button id="clearDone" hidden onclick="FF.clearCompleted()">Clear completed</button>
+    </div>
+  </section>
+
+  <!-- GLOBAL FOCUS TIMER -->
+  <section class="card">
+    <h2><i class="ico" style="background:var(--acc2)"></i>Focus Timer<span class="right">untethered deep work</span></h2>
+    <div class="timer-wrap">
+      <div class="ring">
+        <svg width="190" height="190" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#2a2f3a" stroke-width="12"/>
+          <circle id="prog" cx="100" cy="100" r="90" fill="none" stroke="#34d399" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="565.48" stroke-dashoffset="0"/>
+        </svg>
+        <div class="lbl">
+          <div class="clock" id="clock">25:00</div>
+          <div class="ph" id="phase">Ready</div>
+        </div>
+      </div>
+      <div class="presets" id="presets"></div>
+      <div class="tcontrols">
+        <button id="startBtn" onclick="FF.toggleTimer()">Start</button>
+        <button class="ghost" onclick="FF.resetTimer()">Reset</button>
+      </div>
+      <div class="stat">Focused today: <b id="focusMin">0</b> min &nbsp;·&nbsp; Sessions: <b id="focusSess">0</b></div>
+    </div>
+  </section>
+
+  <!-- DISTRACTION -->
+  <section class="card">
+    <h2><i class="ico" style="background:var(--bad)"></i>Distraction Log</h2>
+    <div class="sub">Catch the urge. Naming it weakens it.</div>
+    <button class="big-tap" onclick="FF.logDistraction('Got distracted')">⚡ I got distracted</button>
+    <div class="quick-tags">
+      <button onclick="FF.logDistraction('Phone')">Phone</button>
+      <button onclick="FF.logDistraction('Social media')">Social media</button>
+      <button onclick="FF.logDistraction('Mind wandered')">Mind wandered</button>
+      <button onclick="FF.logDistraction('Snack/break')">Snack/break</button>
+      <button onclick="FF.logDistraction('Other')">Other</button>
+    </div>
+    <div class="dcount">Today: <b id="dCount">0</b> distractions logged</div>
+    <div class="dlog" id="dlog"></div>
+  </section>
+
+  <!-- REFLECTION -->
+  <section class="card">
+    <h2><i class="ico" style="background:var(--warn)"></i>Daily Reflection<span class="saved-tag" id="savedTag">saved ✓</span></h2>
+    <div class="reflabel">Morning · One intention for today</div>
+    <textarea id="rIntention" placeholder="The one thing I'll protect my focus for…"></textarea>
+    <div class="reflabel">Evening · What pulled me off course?</div>
+    <textarea id="rOff" placeholder="Biggest distraction or friction today…"></textarea>
+    <div class="reflabel">Evening · One win + one fix for tomorrow</div>
+    <textarea id="rWin" placeholder="Win: …  /  Tomorrow I'll change: …"></textarea>
+  </section>
+
+  <footer>
+    <span id="syncFoot">Saved on this device.</span><br>
+    <a onclick="FF.wipeToday()">Reset today</a> · <a onclick="FF.wipeAll()">Erase all data</a>
+  </footer>
+</main>
+
+<!-- Per-task timer modal -->
+<div class="modal-bg" id="timerModal" hidden>
+  <div class="modal">
+    <h3>Task Timer</h3>
+    <div class="mtask" id="mTask"></div>
+    <div class="modal-time" id="mTime">25:00</div>
+    <div class="modal-presets" id="mPresets">
+      <button class="preset-btn" data-min="5">5m</button>
+      <button class="preset-btn" data-min="15">15m</button>
+      <button class="preset-btn active" data-min="25">25m</button>
+      <button class="preset-btn" data-min="45">45m</button>
+    </div>
+    <div class="custom-row">
+      <input id="mCustom" type="number" min="1" max="180" placeholder="Custom min">
+      <button class="ghost" onclick="FF.setCustom()">Set</button>
+    </div>
+    <div class="modal-actions">
+      <button id="mStart" onclick="FF.modalStartPause()">Start</button>
+      <button class="ghost" onclick="FF.modalReset()">Reset</button>
+      <button class="ghost" onclick="FF.closeTimer()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync / settings modal -->
+<div class="modal-bg" id="syncModal" hidden>
+  <div class="modal">
+    <button class="closex" onclick="FF.closeSync()">×</button>
+    <h3>Sync across devices</h3>
+    <div class="help" id="syncState"></div>
+    <div id="signedOut">
+      <div class="field">
+        <label>Google OAuth Client ID</label>
+        <input id="clientId" placeholder="xxxxx.apps.googleusercontent.com">
+      </div>
+      <button id="connectBtn" onclick="FF.connect()" style="width:100%">Connect Google account</button>
+      <p class="help" style="margin-top:12px">First time? Follow the one-time setup in <b>SETUP-AND-SYNC.md</b> to get your Client ID. Your data is saved to a private hidden folder in your own Google Drive — only this app can see it.</p>
+    </div>
+    <div id="signedIn" hidden>
+      <div class="signedin" id="acctLine">Connected ✓</div>
+      <div class="modal-actions">
+        <button class="ghost" onclick="FF.syncNow()">Sync now</button>
+        <button class="ghost" onclick="FF.signOut()">Disconnect</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+window.FF = (function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const DATA_KEY="focusforge.v2", CID_KEY="focusforge.clientId", TOK_KEY="focusforge.token";
+  const FILE_NAME="focusforge.json", SCOPE="https://www.googleapis.com/auth/drive.appdata";
+  const todayKey = () => new Date().toLocaleDateString('en-CA');
+  const yKey = d => { const x=new Date(); x.setDate(x.getDate()-d); return x.toLocaleDateString('en-CA'); };
+  const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const now = () => Date.now();
+
+  // ---------- state ----------
+  let S = load();
+  function blank(){ return { habits:[], days:{}, reflect:{}, todos:[], settings:{focus:25}, meta:{updatedAt:0} }; }
+  function load(){
+    try{ const r=JSON.parse(localStorage.getItem(DATA_KEY)); if(r){ return Object.assign(blank(), r); } }catch(e){}
+    // migrate from v1 if present
+    try{
+      const old=JSON.parse(localStorage.getItem("focusforge.v1"));
+      if(old){ const b=blank(); b.habits=old.habits||[]; b.days=old.days||{}; b.reflect=old.reflect||{}; b.settings=old.settings||{focus:25}; b.meta.updatedAt=now(); return b; }
+    }catch(e){}
+    return blank();
+  }
+  function persist(touch){
+    if(touch!==false) S.meta.updatedAt = now();
+    localStorage.setItem(DATA_KEY, JSON.stringify(S));
+    if(touch!==false) cloud.schedulePush();
+  }
+  function day(k){ k=k||todayKey(); if(!S.days[k]) S.days[k]={done:{},focusMin:0,sessions:0,distractions:[]}; return S.days[k]; }
+
+  $("today").textContent = new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+
+  // ============ HABITS ============
+  function streak(id){
+    let n=0;
+    for(let i=0;i<3650;i++){
+      const d=S.days[yKey(i)];
+      if(d&&d.done&&d.done[id]) n++;
+      else if(i===0) continue;
+      else break;
+    }
+    return n;
+  }
+  function renderHabits(){
+    const box=$("habits"); box.innerHTML="";
+    const d=day();
+    if(S.habits.length===0){ box.innerHTML='<div class="empty">No habits yet. Add one below — start with just 1 or 2.</div>'; return; }
+    S.habits.forEach(h=>{
+      const on=!!d.done[h.id], st=streak(h.id);
+      const row=document.createElement('div'); row.className='habit';
+      row.innerHTML=`<div class="check ${on?'on':''}" data-id="${h.id}">${on?'✓':''}</div>
+        <div class="nm">${esc(h.name)}</div>
+        <div class="strk">${st>0?`🔥 <b>${st}</b> day${st>1?'s':''}`:'—'}</div>
+        <div class="del" data-del="${h.id}">×</div>`;
+      box.appendChild(row);
+    });
+    box.querySelectorAll('.check').forEach(c=>c.onclick=()=>{ const d=day(); d.done[c.dataset.id]=!d.done[c.dataset.id]; persist(); renderHabits(); });
+    box.querySelectorAll('.del').forEach(c=>c.onclick=()=>{ S.habits=S.habits.filter(h=>h.id!==c.dataset.del); persist(); renderHabits(); });
+  }
+  function addHabit(){ const i=$("newHabit"),v=i.value.trim(); if(!v) return; S.habits.push({id:'h'+now(),name:v}); i.value=""; persist(); renderHabits(); }
+  $("newHabit").addEventListener('keydown',e=>{ if(e.key==='Enter') addHabit(); });
+
+  // ============ TASKS (todos + per-task timer) ============
+  let filter='all';
+  let activeTimer=null; // {todoId, remaining, duration, running, intervalId}
+  let modalTodoId=null, modalMinutes=25;
+  const fmt = s => { s=Math.max(0,s); return Math.floor(s/60)+":"+String(s%60).padStart(2,'0'); };
+
+  function addTodo(){
+    const i=$("newTask"), v=i.value.trim(); if(!v) return;
+    S.todos.unshift({id:'t'+now(),text:v,completed:false,timerDuration:null,timerDone:false});
+    i.value=""; $("addTaskBtn").disabled=true; persist(); renderTodos();
+  }
+  function toggleTodo(id){ const t=S.todos.find(x=>x.id===id); if(!t) return; t.completed=!t.completed; persist(); renderTodos(); }
+  function deleteTodo(id){ if(activeTimer&&activeTimer.todoId===id) stopTimer(); S.todos=S.todos.filter(x=>x.id!==id); persist(); renderTodos(); }
+  function clearCompleted(){
+    const done=S.todos.filter(t=>t.completed).map(t=>t.id);
+    if(activeTimer&&done.includes(activeTimer.todoId)) stopTimer();
+    S.todos=S.todos.filter(t=>!t.completed); persist(); renderTodos();
+  }
+  function renderTodos(){
+    const list=S.todos.filter(t=> filter==='active'?!t.completed : filter==='completed'?t.completed : true);
+    const active=S.todos.filter(t=>!t.completed).length, done=S.todos.filter(t=>t.completed).length;
+    $("filters").hidden=S.todos.length===0;
+    $("acCount").textContent=active?`(${active})`:'';
+    $("dnCount").textContent=done?`(${done})`:'';
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
+    $("taskLeft").textContent=S.todos.length?`${active} left`:'';
+
+    const box=$("todos"); box.innerHTML="";
+    list.forEach(t=>{
+      const row=document.createElement('div'); row.className='todo'+(t.completed?' done':'');
+      const live=activeTimer&&activeTimer.todoId===t.id;
+      let badge='';
+      if(live) badge=`<span class="tbadge">${fmt(activeTimer.remaining)}</span>`;
+      else if(t.timerDone) badge=`<span class="tbadge done">Done</span>`;
+      else if(t.timerDuration) badge=`<span class="tbadge set">${fmt(t.timerDuration)}</span>`;
+      row.innerHTML=`<div class="tcheck ${t.completed?'on':''}" data-tog="${t.id}">${t.completed?'✓':''}</div>
+        <div class="ttext" data-tog="${t.id}">${esc(t.text)}</div>
+        ${badge}
+        <button class="iconbtn" data-timer="${t.id}" title="Timer">⏱</button>
+        <button class="iconbtn del" data-deltodo="${t.id}" title="Delete">✕</button>`;
+      box.appendChild(row);
+    });
+    box.querySelectorAll('[data-tog]').forEach(e=>e.onclick=()=>toggleTodo(e.dataset.tog));
+    box.querySelectorAll('[data-timer]').forEach(e=>e.onclick=()=>openTimer(e.dataset.timer));
+    box.querySelectorAll('[data-deltodo]').forEach(e=>e.onclick=()=>deleteTodo(e.dataset.deltodo));
+
+    $("todoEmpty").style.display = list.length===0 ? 'block':'none';
+    $("todoEmpty").textContent = S.todos.length===0 ? 'No tasks yet. Add one above to get started.'
+      : filter==='active' ? 'Nothing active — nice work!' : filter==='completed' ? 'No completed tasks yet.' : '';
+    $("tfooter").hidden=S.todos.length===0;
+    $("tleftText").textContent=`${active} ${active===1?'task':'tasks'} left`;
+    $("clearDone").hidden=done===0;
+  }
+  $("newTask").addEventListener('input',()=>{ $("addTaskBtn").disabled=$("newTask").value.trim().length===0; });
+  $("newTask").addEventListener('keydown',e=>{ if(e.key==='Enter') addTodo(); });
+  document.querySelectorAll('.filter-btn').forEach(b=>b.addEventListener('click',()=>{ filter=b.dataset.filter; renderTodos(); }));
+
+  // per-task timer modal
+  function openTimer(id){
+    const t=S.todos.find(x=>x.id===id); if(!t) return;
+    modalTodoId=id; $("mTask").textContent=t.text;
+    if(activeTimer&&activeTimer.todoId===id){
+      modalMinutes=Math.ceil(activeTimer.duration/60);
+      $("mTime").textContent=fmt(activeTimer.remaining);
+      $("mStart").textContent=activeTimer.running?'Pause':'Resume';
+    } else {
+      modalMinutes=t.timerDuration?Math.ceil(t.timerDuration/60):25;
+      $("mTime").textContent=fmt(modalMinutes*60);
+      $("mStart").textContent='Start';
+    }
+    document.querySelectorAll('#mPresets .preset-btn').forEach(b=>b.classList.toggle('active',+b.dataset.min===modalMinutes));
+    $("mTime").classList.remove('done');
+    $("timerModal").hidden=false;
+  }
+  function closeTimer(){ $("timerModal").hidden=true; modalTodoId=null; }
+  function setMinutes(m){
+    modalMinutes=m;
+    document.querySelectorAll('#mPresets .preset-btn').forEach(b=>b.classList.toggle('active',+b.dataset.min===m));
+    if(!activeTimer||activeTimer.todoId!==modalTodoId){
+      $("mTime").textContent=fmt(m*60); $("mTime").classList.remove('done'); $("mStart").textContent='Start';
+      const t=S.todos.find(x=>x.id===modalTodoId); if(t){ t.timerDuration=m*60; t.timerDone=false; persist(); renderTodos(); }
+    }
+  }
+  function setCustom(){ const v=parseInt($("mCustom").value,10); if(v>0&&v<=180){ setMinutes(v); $("mCustom").value=""; } }
+  document.querySelectorAll('#mPresets .preset-btn').forEach(b=>b.addEventListener('click',()=>setMinutes(+b.dataset.min)));
+  $("mCustom").addEventListener('keydown',e=>{ if(e.key==='Enter') setCustom(); });
+
+  function modalStartPause(){
+    if(activeTimer&&activeTimer.todoId===modalTodoId&&activeTimer.running) pauseTimer();
+    else startTimer();
+  }
+  function startTimer(){
+    const t=S.todos.find(x=>x.id===modalTodoId); if(!t) return;
+    if(activeTimer&&activeTimer.todoId!==modalTodoId) stopTimer();
+    let remaining = (activeTimer&&activeTimer.todoId===modalTodoId)?activeTimer.remaining:modalMinutes*60;
+    let duration = (activeTimer&&activeTimer.todoId===modalTodoId)?activeTimer.duration:modalMinutes*60;
+    activeTimer={todoId:modalTodoId,remaining,duration,running:true,intervalId:null};
+    t.timerDuration=duration; t.timerDone=false;
+    activeTimer.intervalId=setInterval(tick,1000);
+    $("mStart").textContent='Pause'; persist(); renderTodos();
+  }
+  function pauseTimer(){ if(!activeTimer) return; clearInterval(activeTimer.intervalId); activeTimer.running=false; $("mStart").textContent='Resume'; renderTodos(); }
+  function stopTimer(){ if(!activeTimer) return; clearInterval(activeTimer.intervalId); activeTimer=null; }
+  function modalReset(){
+    const t=S.todos.find(x=>x.id===modalTodoId); if(!t) return;
+    if(activeTimer&&activeTimer.todoId===modalTodoId) stopTimer();
+    t.timerDuration=modalMinutes*60; t.timerDone=false;
+    $("mTime").textContent=fmt(modalMinutes*60); $("mTime").classList.remove('done'); $("mStart").textContent='Start';
+    persist(); renderTodos();
+  }
+  function tick(){
+    if(!activeTimer) return;
+    activeTimer.remaining-=1;
+    if(!$("timerModal").hidden&&modalTodoId===activeTimer.todoId) $("mTime").textContent=fmt(activeTimer.remaining);
+    renderTodos();
+    if(activeTimer.remaining<=0) finishTaskTimer();
+  }
+  function finishTaskTimer(){
+    const id=activeTimer.todoId; clearInterval(activeTimer.intervalId);
+    const t=S.todos.find(x=>x.id===id); if(t) t.timerDone=true; activeTimer=null;
+    notify("Time's up!", t?`Finished: ${t.text}`:'Timer complete'); chime();
+    if(!$("timerModal").hidden&&modalTodoId===id){ $("mTime").textContent='0:00'; $("mTime").classList.add('done'); $("mStart").textContent='Start'; }
+    persist(); renderTodos();
+  }
+
+  // ============ GLOBAL FOCUS TIMER ============
+  const PRESETS=[15,25,45,50], CIRC=565.48;
+  let focusLen=S.settings.focus||25, gRemaining=focusLen*60, gRunning=false, gTick=null, gTotal=focusLen*60;
+  function renderPresets(){
+    const p=$("presets"); p.innerHTML="";
+    PRESETS.forEach(m=>{ const b=document.createElement('button'); b.textContent=m+"m"; if(m===focusLen) b.className='sel';
+      b.onclick=()=>{ if(gRunning) return; focusLen=m; S.settings.focus=m; persist(); resetTimer(); renderPresets(); }; p.appendChild(b); });
+  }
+  function paintG(){
+    $("clock").textContent=fmt(gRemaining);
+    const frac=gTotal>0?gRemaining/gTotal:0;
+    $("prog").style.strokeDashoffset=(CIRC*(1-frac)).toFixed(1);
+    $("clock").classList.toggle('run',gRunning);
+    $("phase").textContent=gRunning?'Focusing':(gRemaining===gTotal?'Ready':'Paused');
+    $("startBtn").textContent=gRunning?'Pause':(gRemaining<gTotal?'Resume':'Start');
+  }
+  function toggleTimer(){
+    if(gRunning){ gRunning=false; clearInterval(gTick); paintG(); return; }
+    gRunning=true;
+    gTick=setInterval(()=>{ gRemaining--; if(gRemaining<=0){ gRemaining=0; finishG(); } paintG(); },1000);
+    paintG();
+  }
+  function resetTimer(){ gRunning=false; clearInterval(gTick); gTotal=focusLen*60; gRemaining=gTotal; paintG(); }
+  function finishG(){
+    gRunning=false; clearInterval(gTick);
+    const d=day(); d.focusMin+=focusLen; d.sessions+=1; persist(); renderTimerStats();
+    $("phase").textContent='Done! 🎉'; chime(); notify('FocusForge',`${focusLen} min focus session complete.`);
+    setTimeout(resetTimer,1500);
+  }
+  function renderTimerStats(){ const d=day(); $("focusMin").textContent=d.focusMin; $("focusSess").textContent=d.sessions; }
+
+  function chime(){
+    try{
+      const ctx=new (window.AudioContext||window.webkitAudioContext)();
+      const o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g);g.connect(ctx.destination);
+      o.type='sine';o.frequency.value=660;
+      g.gain.setValueAtTime(.001,ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.3,ctx.currentTime+.05);
+      g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.2);
+      o.start();o.stop(ctx.currentTime+1.2);
+    }catch(e){}
+  }
+  function notify(title,body){
+    try{ if(window.Notification&&Notification.permission==='granted') new Notification(title,{body}); }catch(e){}
+  }
+  if(window.Notification&&Notification.permission==='default'){ try{Notification.requestPermission();}catch(e){} }
+
+  // ============ DISTRACTION ============
+  function logDistraction(tag){ const d=day(); d.distractions.push({t:now(),tag}); persist(); renderDistractions(); }
+  function renderDistractions(){
+    const d=day(); $("dCount").textContent=d.distractions.length;
+    const box=$("dlog"); box.innerHTML="";
+    if(d.distractions.length===0){ box.innerHTML='<div class="empty">Clean slate so far today.</div>'; return; }
+    [...d.distractions].reverse().forEach(x=>{
+      const r=document.createElement('div'); r.className='row';
+      r.innerHTML=`<span>${esc(x.tag)}</span><span>${new Date(x.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</span>`;
+      box.appendChild(r);
+    });
+  }
+
+  // ============ REFLECTION ============
+  const RF=['rIntention','rOff','rWin'];
+  function loadReflect(){ const r=S.reflect[todayKey()]||{}; RF.forEach(id=>$(id).value=r[id]||""); }
+  let saver=null;
+  RF.forEach(id=>$(id).addEventListener('input',()=>{
+    const k=todayKey(); if(!S.reflect[k]) S.reflect[k]={}; S.reflect[k][id]=$(id).value; persist();
+    clearTimeout(saver); const t=$("savedTag"); t.classList.add('show'); saver=setTimeout(()=>t.classList.remove('show'),1200);
+  }));
+
+  // ============ RESET ============
+  function wipeToday(){
+    if(!confirm("Reset today's habits, focus, distractions and reflection? (Tasks are kept.)")) return;
+    delete S.days[todayKey()]; delete S.reflect[todayKey()]; persist();
+    renderHabits(); renderTimerStats(); renderDistractions(); loadReflect();
+  }
+  function wipeAll(){
+    if(!confirm("Erase ALL local data permanently? (Cloud copy stays unless you also disconnect.)")) return;
+    localStorage.removeItem(DATA_KEY); S=blank(); renderAll();
+  }
+
+  // ============================================================
+  // CLOUD SYNC  (Google Drive appDataFolder via GIS OAuth)
+  // ============================================================
+  const cloud = (function(){
+    let clientId=localStorage.getItem(CID_KEY)||"";
+    let tokenClient=null, accessToken=null, tokenExp=0, fileId=null;
+    let pushTimer=null, pulling=false, lastPull=0;
+
+    function setStatus(state,label){
+      const dot=$("syncDot"); dot.className="dot "+state;
+      $("syncLabel").textContent=label;
+    }
+    function restoreToken(){
+      try{ const t=JSON.parse(localStorage.getItem(TOK_KEY)); if(t&&t.exp>now()+10000){ accessToken=t.token; tokenExp=t.exp; } }catch(e){}
+    }
+    function saveToken(){ localStorage.setItem(TOK_KEY, JSON.stringify({token:accessToken,exp:tokenExp})); }
+    function haveToken(){ return accessToken && tokenExp>now()+5000; }
+
+    function ensureClient(){
+      if(!clientId) return false;
+      if(!window.google||!google.accounts||!google.accounts.oauth2) return false;
+      if(!tokenClient){
+        tokenClient=google.accounts.oauth2.initTokenClient({
+          client_id:clientId, scope:SCOPE,
+          callback:(resp)=>{
+            if(resp&&resp.access_token){
+              accessToken=resp.access_token;
+              tokenExp=now()+((resp.expires_in||3600)*1000);
+              saveToken(); onAuthed();
+            } else { setStatus('err','Sign-in failed'); }
+          }
+        });
+      }
+      return true;
+    }
+
+    function connect(){
+      clientId=$("clientId").value.trim()||clientId;
+      if(!clientId){ alert("Paste your Google OAuth Client ID first."); return; }
+      localStorage.setItem(CID_KEY, clientId);
+      if(!ensureClient()){ alert("Google library not loaded yet — check your connection and try again."); return; }
+      setStatus('sync','Connecting…');
+      tokenClient.requestAccessToken({prompt: accessToken?'':'consent'});
+    }
+    function silentAuth(){
+      if(!ensureClient()) return;
+      tokenClient.requestAccessToken({prompt:''});
+    }
+    function signOut(){
+      try{ if(accessToken&&google.accounts.oauth2) google.accounts.oauth2.revoke(accessToken,()=>{}); }catch(e){}
+      accessToken=null; tokenExp=0; fileId=null;
+      localStorage.removeItem(TOK_KEY);
+      renderSyncModal(); setStatus('off','Sync'); $("syncFoot").textContent="Saved on this device.";
+    }
+
+    async function api(url,opts){
+      opts=opts||{}; opts.headers=Object.assign({Authorization:'Bearer '+accessToken}, opts.headers||{});
+      const r=await fetch(url,opts);
+      if(r.status===401){ accessToken=null; throw new Error('unauthorized'); }
+      return r;
+    }
+    async function findFile(){
+      const q=encodeURIComponent("name='"+FILE_NAME+"'");
+      const r=await api("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q="+q+"&fields=files(id,modifiedTime)");
+      const j=await r.json();
+      if(j.files&&j.files.length){ fileId=j.files[0].id; return fileId; }
+      return null;
+    }
+    async function readFile(){
+      if(!fileId) return null;
+      const r=await api("https://www.googleapis.com/drive/v3/files/"+fileId+"?alt=media");
+      if(!r.ok) return null;
+      return await r.json();
+    }
+    async function writeFile(data){
+      const body=JSON.stringify(data);
+      if(!fileId){
+        const meta={name:FILE_NAME, parents:['appDataFolder']};
+        const boundary='ffb'+now();
+        const multipart=`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+        const r=await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+          {method:'POST', headers:{'Content-Type':'multipart/related; boundary='+boundary}, body:multipart});
+        const j=await r.json(); fileId=j.id;
+      } else {
+        await api("https://www.googleapis.com/upload/drive/v3/files/"+fileId+"?uploadType=media",
+          {method:'PATCH', headers:{'Content-Type':'application/json'}, body});
+      }
+    }
+
+    function mergeRemote(remote){
+      // whole-blob last-write-wins by meta.updatedAt
+      if(remote&&remote.meta&&(remote.meta.updatedAt||0) > (S.meta.updatedAt||0)){
+        S=Object.assign(blank(), remote);
+        localStorage.setItem(DATA_KEY, JSON.stringify(S));
+        renderAll();
+        return true;
+      }
+      return false;
+    }
+
+    async function onAuthed(){
+      renderSyncModal();
+      setStatus('sync','Syncing…');
+      try{
+        if(!fileId) await findFile();
+        const remote=await readFile();
+        const adopted=mergeRemote(remote);
+        // push if local is newer (or no remote yet)
+        if(!remote || !adopted) await writeFile(S);
+        setStatus('ok','Synced'); lastPull=now();
+        $("syncFoot").textContent="Synced to your Google Drive.";
+      }catch(e){
+        if(String(e.message).includes('unauthorized')){ setStatus('err','Reconnect'); }
+        else setStatus('err','Sync error');
+      }
+    }
+
+    function schedulePush(){
+      if(!haveToken()) return;
+      clearTimeout(pushTimer);
+      pushTimer=setTimeout(async()=>{
+        setStatus('sync','Saving…');
+        try{ await writeFile(S); setStatus('ok','Synced'); }
+        catch(e){
+          if(String(e.message).includes('unauthorized')){ silentAuth(); }
+          else setStatus('err','Sync error');
+        }
+      }, 2500);
+    }
+    async function pull(force){
+      if(!haveToken()) return;
+      if(!force && now()-lastPull<15000) return;
+      if(pulling) return; pulling=true;
+      try{ if(!fileId) await findFile(); const remote=await readFile(); mergeRemote(remote); lastPull=now(); setStatus('ok','Synced'); }
+      catch(e){ if(String(e.message).includes('unauthorized')) silentAuth(); }
+      finally{ pulling=false; }
+    }
+    function syncNow(){ if(haveToken()){ pull(true); } else { connect(); } }
+
+    function renderSyncModal(){
+      $("clientId").value = clientId;
+      if(haveToken()){
+        $("signedOut").hidden=true; $("signedIn").hidden=false;
+        $("syncState").innerHTML="Connected to your Google account. Data lives in a private app folder in your Drive and syncs automatically.";
+      } else {
+        $("signedOut").hidden=false; $("signedIn").hidden=true;
+        $("syncState").innerHTML = clientId ? "Client ID saved. Click Connect to sign in with Google." : "Add your Google OAuth Client ID to enable cross-device sync.";
+      }
+    }
+    function open(){ renderSyncModal(); $("syncModal").hidden=false; }
+    function close(){ $("syncModal").hidden=true; }
+
+    function init(){
+      restoreToken();
+      if(clientId&&haveToken()){
+        setStatus('sync','Syncing…');
+        // wait for google lib then authed-flow
+        const t=setInterval(()=>{ if(window.google&&google.accounts&&google.accounts.oauth2){ clearInterval(t); ensureClient(); onAuthed(); } },300);
+        setTimeout(()=>clearInterval(t),8000);
+      } else if(clientId){
+        setStatus('off','Connect');
+      } else {
+        setStatus('off','Sync');
+      }
+      // pull on focus / visibility
+      window.addEventListener('focus',()=>pull(false));
+      document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pull(false); });
+    }
+
+    return {init, open, close, connect, signOut, syncNow, schedulePush,
+            renderSyncModal, setStatus};
+  })();
+
+  // ============ INIT ============
+  function renderAll(){
+    renderHabits(); renderTodos(); renderPresets(); resetTimer(); renderTimerStats(); renderDistractions(); loadReflect();
+  }
+
+  // public API
+  const api = {
+    addHabit, addTodo, clearCompleted,
+    toggleTimer, resetTimer,
+    logDistraction, wipeToday, wipeAll,
+    setCustom, modalStartPause, modalReset, closeTimer,
+    openSync:()=>cloud.open(), closeSync:()=>cloud.close(),
+    connect:()=>cloud.connect(), signOut:()=>cloud.signOut(), syncNow:()=>cloud.syncNow()
+  };
+  renderAll();
+  cloud.init();
+  return api;
+})();
+</script>
+</body>
+</html>
